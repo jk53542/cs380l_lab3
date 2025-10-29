@@ -1,0 +1,60 @@
+CC      := gcc
+CFLAGS  := -Wall -Wextra -O2 -g
+LDFLAGS := 
+
+
+MUSL    := $(shell which musl-gcc 2>/dev/null)
+ifeq ($(MUSL),)
+    CC := gcc
+    STATIC :=
+else
+    CC := musl-gcc
+    STATIC := -static
+endif
+
+
+TARGET  := apager
+TESTS   := simple_target ten_lib
+OBJS    := apager.o elfload.o
+
+
+all: $(TARGET) $(TESTS)
+
+
+$(TARGET): $(OBJS)
+	@echo "[LD] $@"
+	$(CC) $(CFLAGS) $(STATIC) -o $@ $(OBJS) $(LDFLAGS)
+
+%.o: %.c
+	@echo "[CC] $<"
+	$(CC) $(CFLAGS) -c $< -o $@
+
+
+simple_target: simple_target.c
+	@echo "[CC] $<"
+	$(CC) $(CFLAGS) $(STATIC) -o $@ $<
+
+lib_heavy: lib_heavy.c
+	@echo "[CC] $<"
+	$(CC) $(CFLAGS) $(STATIC) -o $@ $< -lm
+
+
+
+run-simple: $(TARGET) simple_target
+	@echo "Running apager with simple_target..."
+	./$(TARGET) ./simple_target 2> mappings_simple.log
+
+run-heavy: $(TARGET) ten_lib
+	@echo "Running apager with ten_lib..."
+	./$(TARGET) ./ten_lib 2> mappings_tenlib.log
+
+
+.PHONY: clean distclean run-simple run-heavy
+
+clean:
+	@echo "Cleaning object files..."
+	rm -f *.o
+
+distclean: clean
+	@echo "Removing binaries..."
+	rm -f $(TARGET) $(TESTS) mappings_*.log
